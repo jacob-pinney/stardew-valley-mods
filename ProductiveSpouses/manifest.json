@@ -1,0 +1,10 @@
+{
+    "Name": "Productive Spouses",
+    "Author": "JacobPinney",
+    "Version": "1.0.0",
+    "Description": "A mod that allows you to assign your spouse to do chores around the farm.",
+    "UniqueID": "JacobPinney.ProductiveSpouses",
+    "EntryDll": "ProductiveSpouses.dll",
+    "MinimumApiVersion": "4.4.0",
+    "UpdateKeys": []
+}
