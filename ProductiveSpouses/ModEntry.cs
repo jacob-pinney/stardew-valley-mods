@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using Netcode;
@@ -14,6 +15,8 @@ namespace ProductiveSpouses;
 
 internal sealed class ModEntry : Mod
 {
+	private static List<string> SpouseDialogues = new List<string>();
+
 	public override void Entry(IModHelper helper)
 	{
 		helper.Events.GameLoop.DayStarted += OnDayStarted;
@@ -40,13 +43,41 @@ internal sealed class ModEntry : Mod
 	private void PetAllAnimals()
 	{
 		var farm = Game1.getFarm();
+		var farmer = Game1.player;
 
 		var farmAnimals = farm.getAllFarmAnimals();
 
 		foreach (var farmAnimal in farmAnimals)
 		{
-			farmAnimal.pet(Game1.player);
+			farmAnimal.pet(farmer);
 		}
+
+		var hasPet = farmer.hasPet();
+		if (hasPet)
+		{
+			var pet = farmer.getPet();
+			if (pet is not null)
+			{
+				ObjectPatches.INTERCEPT_INVENTORY_ITEMS = true;
+				pet.checkAction(farmer, pet.currentLocation);
+				ObjectPatches.INTERCEPT_INVENTORY_ITEMS = false;
+				var itemsFromPet = GetItemDialogString();
+				ObjectPatches.ITEMS_TO_ADD_TO_INVENTORY.Clear();
+				var dialogueToAdd = $"I woke up early to give {pet.getName()} some love!";
+				if (!string.IsNullOrEmpty(itemsFromPet))
+				{
+					var petPronoun =
+						pet.Gender == Gender.Male ? "He"
+						: pet.Gender == Gender.Female ? "She"
+						: "They";
+					dialogueToAdd += $" {petPronoun} got this gift for you! {itemsFromPet}";
+				}
+				AddDialogueToSpouse($"{dialogueToAdd}$h");
+				Monitor.Log($"Pet the farm pet.", LogLevel.Debug);
+			}
+		}
+
+		AddDialogueToSpouse("I woke up early to give all the animals some love for you! $h");
 
 		Monitor.Log($"Pet {farmAnimals.Count()} Farm animals", LogLevel.Debug);
 	}
@@ -62,7 +93,8 @@ internal sealed class ModEntry : Mod
 
 			HarvestCrops(farm.terrainFeatures);
 
-			var greenHouses = farm.buildings.Where(x => x is GreenhouseBuilding) as GreenhouseBuilding[];
+			var greenHouses =
+				farm.buildings.Where(x => x is GreenhouseBuilding) as GreenhouseBuilding[];
 			if (greenHouses is not null)
 			{
 				foreach (var greenHouse in greenHouses)
@@ -84,12 +116,15 @@ internal sealed class ModEntry : Mod
 			ObjectPatches.INTERCEPT_INVENTORY_ITEMS = false;
 			ObjectPatches.ITEMS_TO_ADD_TO_INVENTORY.Clear();
 		}
-
 	}
 
-	private void HarvestCrops(NetVector2Dictionary<TerrainFeature, NetRef<TerrainFeature>> terrainFeatures)
+	private void HarvestCrops(
+		NetVector2Dictionary<TerrainFeature, NetRef<TerrainFeature>> terrainFeatures
+	)
 	{
-		var cropTiles = terrainFeatures.Pairs.Where(spot => spot.Value is HoeDirt hoeDirt && hoeDirt.readyForHarvest()).ToArray();
+		var cropTiles = terrainFeatures
+			.Pairs.Where(spot => spot.Value is HoeDirt hoeDirt && hoeDirt.readyForHarvest())
+			.ToArray();
 
 		foreach (var crop in cropTiles)
 		{
@@ -101,7 +136,11 @@ internal sealed class ModEntry : Mod
 				continue;
 			}
 
-			var harvested = cropTile.crop.harvest((int)cropLocation.X, (int)cropLocation.Y, cropTile);
+			var harvested = cropTile.crop.harvest(
+				(int)cropLocation.X,
+				(int)cropLocation.Y,
+				cropTile
+			);
 
 			switch (cropTile.crop.GetHarvestMethod())
 			{
@@ -122,16 +161,34 @@ internal sealed class ModEntry : Mod
 
 	private void AddCropDialogueToSpouse()
 	{
-		var spouse = Game1.player.getSpouse();
-		var harvestToAddStringBuilder = new System.Text.StringBuilder();
+		var harvestToAddStringBuilder = GetItemDialogString();
+		AddDialogueToSpouse(
+			$"I woke up early and harvested all the crops for you! {harvestToAddStringBuilder}$h"
+		);
+		Monitor.Log(
+			$"Harvested {ObjectPatches.ITEMS_TO_ADD_TO_INVENTORY.Count()} crops",
+			LogLevel.Debug
+		);
+	}
+
+	private string GetItemDialogString()
+	{
+		var stringBuilder = new System.Text.StringBuilder();
 		foreach (var item in ObjectPatches.ITEMS_TO_ADD_TO_INVENTORY)
 		{
-			harvestToAddStringBuilder.Append('[');
-			harvestToAddStringBuilder.Append(item.QualifiedItemId);
-			harvestToAddStringBuilder.Append(']');
+			for (int i = 0; i < item.Stack; i++)
+			{
+				stringBuilder.Append('[');
+				stringBuilder.Append(item.QualifiedItemId);
+				stringBuilder.Append(']');
+			}
 		}
 
-		spouse.addExtraDialogue(new Dialogue(spouse, "", $"I harvested the crops for you! {harvestToAddStringBuilder}$h"));
-		Monitor.Log($"Harvested {ObjectPatches.ITEMS_TO_ADD_TO_INVENTORY.Count()} crops", LogLevel.Debug);
+		return stringBuilder.ToString();
+	}
+
+	private void AddDialogueToSpouse(string dialogue)
+	{
+		ObjectPatches.SPOUSE_DIALOGUES.Add(dialogue);
 	}
 }
