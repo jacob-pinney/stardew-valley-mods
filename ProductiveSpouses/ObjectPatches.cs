@@ -59,9 +59,10 @@ internal sealed class ObjectPatches
 		SoundContext context = SoundContext.Default
 	)
 	{
+		// Set PLAY_SOUNDS_AT_LOCATION to false to keep sounds from playing (i.e. during crop harvest)
 		try
 		{
-			return PLAY_SOUNDS_AT_LOCATION;
+			return PLAY_SOUNDS_AT_LOCATION ? RUN_ORIGINAL_LOGIC : SKIP_ORIGINAL_LOGIC;
 		}
 		catch (Exception ex)
 		{
@@ -79,9 +80,10 @@ internal sealed class ObjectPatches
 		bool local = false
 	)
 	{
+		// Set PLAY_SOUNDS_AT_LOCATION to false to keep sounds from playing (i.e. during crop harvest)
 		try
 		{
-			return PLAY_SOUNDS_AT_LOCATION;
+			return PLAY_SOUNDS_AT_LOCATION ? RUN_ORIGINAL_LOGIC : SKIP_ORIGINAL_LOGIC;
 		}
 		catch (Exception ex)
 		{
@@ -97,6 +99,7 @@ internal sealed class ObjectPatches
 		bool makeActiveObject = false
 	)
 	{
+		// Set INTERCEPT_INVENTORY_ITEMS to true to make items go to ITEMS_TO_ADD_TO_INVENTORY instead of the player's inventory (i.e. during crop harvest or petting the pet)
 		try
 		{
 			if (INTERCEPT_INVENTORY_ITEMS)
@@ -127,6 +130,7 @@ internal sealed class ObjectPatches
 		bool flopFish = false
 	)
 	{
+		// Set INTERCEPT_INVENTORY_ITEMS to true to make items go to ITEMS_TO_ADD_TO_INVENTORY instead of being created as debris in the world (i.e. during crop harvest or petting the pet)
 		try
 		{
 			if (INTERCEPT_INVENTORY_ITEMS)
@@ -155,6 +159,7 @@ internal sealed class ObjectPatches
 		bool flopFish = false
 	)
 	{
+		// Set INTERCEPT_INVENTORY_ITEMS to true to make items go to ITEMS_TO_ADD_TO_INVENTORY instead of being created as debris in the world (i.e. during crop harvest or petting the pet)
 		try
 		{
 			if (INTERCEPT_INVENTORY_ITEMS)
@@ -178,12 +183,14 @@ internal sealed class ObjectPatches
 	{
 		try
 		{
+			// Only intercept player action
 			var actionIsFromPlayer = who != null && who.Equals(Game1.player);
 			if (!actionIsFromPlayer)
 			{
 				return RUN_ORIGINAL_LOGIC;
 			}
 
+			// Make sure that the NPC is the player's spouse
 			var spouse = Game1.player.getSpouse();
 			var currentNPCIsSpouse = spouse != null && spouse.Equals(__instance);
 			if (!currentNPCIsSpouse)
@@ -191,12 +198,14 @@ internal sealed class ObjectPatches
 				return RUN_ORIGINAL_LOGIC;
 			}
 
+			// If there are no dialogues to show, then don't intercept the action
 			var hasCustomDialogues = SPOUSE_DIALOGUES.Count != 0;
 			if (!hasCustomDialogues)
 			{
 				return RUN_ORIGINAL_LOGIC;
 			}
 
+			// Show the next custom dialogue if there are any
 			var nextSpouseDialogue = SPOUSE_DIALOGUES[0];
 			var dlg = new Dialogue(spouse, "", nextSpouseDialogue);
 			Game1.currentLocation.playSound("smallSelect");

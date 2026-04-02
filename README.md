@@ -20,7 +20,7 @@ Currently, every day your spouse will do the following chore for you in the morn
 - Your relationship will increase with each animal as if you were the one doing the petting.
 
 ### Roadmap
-- New Functionality
+- Future Functionality
     - Interacting with machines to collect items.
     - Support for children to partake in chores.
 - Balancing

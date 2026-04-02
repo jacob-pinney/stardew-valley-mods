@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using Netcode;
@@ -15,15 +14,15 @@ namespace ProductiveSpouses;
 
 internal sealed class ModEntry : Mod
 {
-	private static List<string> SpouseDialogues = new List<string>();
-
 	public override void Entry(IModHelper helper)
 	{
+		// Subscribe to the DayStarted event to perform chores at the start of each day
 		helper.Events.GameLoop.DayStarted += OnDayStarted;
 
+		// Initialize Harmony patches for intercepting game code
 		var harmony = new Harmony(ModManifest.UniqueID);
 
-		ObjectPatches.Initialize(Monitor, harmony);
+		ObjectPatches.Initialize(Monitor, harmony); // Custom patches
 	}
 
 	private void OnDayStarted(object? sender, DayStartedEventArgs e)
@@ -45,24 +44,28 @@ internal sealed class ModEntry : Mod
 		var farm = Game1.getFarm();
 		var farmer = Game1.player;
 
+		// Pet all of the normal animmals on the farm
 		var farmAnimals = farm.getAllFarmAnimals();
-
 		foreach (var farmAnimal in farmAnimals)
 		{
-			farmAnimal.pet(farmer);
+			farmAnimal.pet(farmer); // can I pet that dawg?
 		}
 
+		// Pet the farm pet if there is one
 		var hasPet = farmer.hasPet();
 		if (hasPet)
 		{
 			var pet = farmer.getPet();
 			if (pet is not null)
 			{
+				// Sometimes the pet can give you an item when you pet it, so we need to intercept that and add it to the dialogue
 				ObjectPatches.INTERCEPT_INVENTORY_ITEMS = true;
 				pet.checkAction(farmer, pet.currentLocation);
 				ObjectPatches.INTERCEPT_INVENTORY_ITEMS = false;
 				var itemsFromPet = GetItemDialogString();
 				ObjectPatches.ITEMS_TO_ADD_TO_INVENTORY.Clear();
+
+				// Add dialogue about petting the pet and any items it may have given you
 				var dialogueToAdd = $"I woke up early to give {pet.getName()} some love!";
 				if (!string.IsNullOrEmpty(itemsFromPet))
 				{
@@ -84,6 +87,8 @@ internal sealed class ModEntry : Mod
 
 	private void HarvestAllCrops()
 	{
+		// Harvesting the crops causes a sound to play, so disable that and intercept the inventory items
+		// so that the spouse can give it to the player instead
 		ObjectPatches.PLAY_SOUNDS_AT_LOCATION = false;
 		ObjectPatches.INTERCEPT_INVENTORY_ITEMS = true;
 
@@ -93,6 +98,7 @@ internal sealed class ModEntry : Mod
 
 			HarvestCrops(farm.terrainFeatures);
 
+			// Buildings like greenhouses can also have crops in them, so we need to check those as well
 			var greenHouses =
 				farm.buildings.Where(x => x is GreenhouseBuilding) as GreenhouseBuilding[];
 			if (greenHouses is not null)
@@ -136,6 +142,9 @@ internal sealed class ModEntry : Mod
 				continue;
 			}
 
+			// some crops are destroyed only when harvested, like yam
+			// some crops are not, like anything on a trellis
+			// keep track of whether the crop was harvested so that we know whether to destroy it or not
 			var harvested = cropTile.crop.harvest(
 				(int)cropLocation.X,
 				(int)cropLocation.Y,
@@ -145,15 +154,23 @@ internal sealed class ModEntry : Mod
 			switch (cropTile.crop.GetHarvestMethod())
 			{
 				case HarvestMethod.Grab:
+					// crops that you grab only get destroyed if they were "harvested" completely
+					// meaning that it was something like a potato that can only be harvested once
 					if (harvested)
 					{
 						cropTile.destroyCrop(showAnimation: false);
 					}
 					break;
 				case HarvestMethod.Scythe:
+					// all scythe crops disappear after harvesting
 					cropTile.destroyCrop(showAnimation: false);
 					break;
 				default:
+					// right now there are only two harvest methods, but if there are more in the future we should know about it so log an error
+					Monitor.Log(
+						$"Unknown harvest method for crop at {cropLocation}: {cropTile.crop.GetHarvestMethod()}",
+						LogLevel.Error
+					);
 					break;
 			}
 		}
@@ -161,6 +178,7 @@ internal sealed class ModEntry : Mod
 
 	private void AddCropDialogueToSpouse()
 	{
+		// Take the intercepted inventory items and add it as a dialogue for the spouse
 		var harvestToAddStringBuilder = GetItemDialogString();
 		AddDialogueToSpouse(
 			$"I woke up early and harvested all the crops for you! {harvestToAddStringBuilder}$h"
@@ -173,6 +191,7 @@ internal sealed class ModEntry : Mod
 
 	private string GetItemDialogString()
 	{
+		// Build a string of all of the item IDs so that we can give them to the player via dialogue
 		var stringBuilder = new System.Text.StringBuilder();
 		foreach (var item in ObjectPatches.ITEMS_TO_ADD_TO_INVENTORY)
 		{
@@ -189,6 +208,7 @@ internal sealed class ModEntry : Mod
 
 	private void AddDialogueToSpouse(string dialogue)
 	{
+		// Store the dialogue so that the spouse can tell the player what they did and give them the items
 		ObjectPatches.SPOUSE_DIALOGUES.Add(dialogue);
 	}
 }
